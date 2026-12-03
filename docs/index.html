@@ -86,10 +86,19 @@
   .hist b { font-weight: 600; }
   .hist .g { color: var(--good); } .hist .m { color: var(--mid); } .hist .b { color: var(--bad); }
   .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
-  .choice { border: 2.5px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px 0 10px;
-    display: flex; flex-direction: column; align-items: center; line-height: 1.1; min-height: 84px; justify-content: center; }
-  .choice .mk { font-size: 34px; font-weight: 700; }
-  .choice .lb { font-size: 16px; font-weight: 600; color: var(--sub); margin-top: 6px; }
+  .choice { border: 2.5px solid var(--line); background: var(--card); border-radius: 14px; padding: 6px 0;
+    display: flex; flex-direction: row; align-items: center; line-height: 1; min-height: 58px; justify-content: center; gap: 6px; }
+  .choice .mk { font-size: 28px; font-weight: 700; }
+  .choice .lb { font-size: 16px; font-weight: 600; color: var(--sub); }
+
+  details.tip { margin: 10px 0 0; }
+  details.tip summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600;
+    color: var(--sub); padding: 6px 2px; cursor: pointer; }
+  details.tip summary::-webkit-details-marker { display: none; }
+  details.tip summary::before { content: "▶"; font-size: 11px; transition: transform .15s; }
+  details.tip[open] summary::before { transform: rotate(90deg); }
+  details.tip .tip-body { margin-top: 4px; padding: 12px 14px; background: var(--bg); border-radius: 10px;
+    font-size: 16px; line-height: 1.65; white-space: pre-line; }
   .choice.g.on { background: var(--good-bg); border-color: var(--good); color: var(--good); }
   .choice.m.on { background: var(--mid-bg); border-color: var(--mid); color: var(--mid); }
   .choice.b.on { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
@@ -592,6 +601,7 @@
   function itemHtml(it) {
     var cur = S.answers[it.row] || '';
     var h = '<div class="item" data-row="' + it.row + '"><div class="item-title"><span class="code">' + esc(it.code) + '</span><p>' + esc(it.title) + '</p></div>';
+    if (it.desc) h += '<details class="tip"><summary>チェックのポイント</summary><div class="tip-body">' + esc(it.desc) + '</div></details>';
     var hist = [];
     for (var w = 1; w <= 5; w++) {
       if (w === S.week) continue;

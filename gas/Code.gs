@@ -22,6 +22,7 @@ var FIRST_WEEK_COL = 3;  // C列 = 1週
 var WEEK_COUNT = 5;
 var TIMEZONE = 'Asia/Tokyo';
 var STORE_LIST_SHEET = '店舗一覧';
+var ITEM_MASTER_SHEET = 'チェック項目'; // 項目名と説明文（全店舗共通）
 
 /**
  * 画面（GitHub Pages に置いた index.html）からのデータのやり取り。
@@ -258,7 +259,8 @@ function readMonth_(sheet) {
       if (!current) { current = { name: 'その他', items: [] }; categories.push(current); }
       var vals = [];
       for (w = 0; w < WEEK_COUNT; w++) vals.push(cell(r, FIRST_WEEK_COL + w));
-      current.items.push({ row: r, code: m[1], title: m[2], values: vals });
+      var master = itemMaster_()[m[1]] || {};
+      current.items.push({ row: r, code: m[1], title: master.title || m[2], desc: master.desc || '', values: vals });
     } else {
       current = { name: l, items: [] };
       categories.push(current);
@@ -314,4 +316,63 @@ function compareMonthNames_(a, b) {
  */
 function 最初に一度だけ実行() {
   Logger.log(JSON.stringify(getStores()));
+}
+
+/**
+ * 「チェック項目」シート（このスプレッドシート）から、項目名と説明文を読む。
+ * A: 項目コード（例 Q-1） / B: 項目名 / C: チェックのポイント
+ * ここを書き換えれば、アプリの表示がすぐ変わる（全店舗共通）。
+ */
+var itemMasterCache_ = null;
+function itemMaster_() {
+  if (itemMasterCache_) return itemMasterCache_;
+  var map = {};
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ITEM_MASTER_SHEET);
+  if (sheet && sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getDisplayValues().forEach(function (row) {
+      var code = String(row[0]).replace(/[【】\s]/g, '');
+      if (code) map[code] = { title: String(row[1]).trim(), desc: String(row[2]).trim() };
+    });
+  }
+  itemMasterCache_ = map;
+  return map;
+}
+
+/**
+ * 「チェック項目」シートの項目名を、全店舗の月シート（B列）にも書き込む。
+ * アプリには自動で反映されるので、シート側の表記もそろえたいときだけ実行する。
+ */
+function 項目名を全店舗のシートに反映() {
+  var master = itemMaster_();
+  var log = [];
+  listStores_().forEach(function (st) {
+    try {
+      var ss = openStore_(st.id);
+      var count = 0;
+      monthNames_(ss).forEach(function (name) {
+        var sheet = ss.getSheetByName(name);
+        var range = sheet.getRange(1, LABEL_COL, sheet.getLastRow(), 1);
+        var labels = range.getValues();
+        labels.forEach(function (row, i) {
+          var m = String(row[0]).trim().match(ITEM_PATTERN);
+          if (!m || !master[m[1]] || !master[m[1]].title) return;
+          var label = '【' + m[1] + '】' + master[m[1]].title;
+          if (label !== String(row[0]).trim()) { sheet.getRange(i + 1, LABEL_COL).setValue(label); count++; }
+        });
+      });
+      log.push(st.name + ': ' + count + 'か所');
+    } catch (e) {
+      log.push(st.name + ': 書き込めませんでした（' + e.message + '）');
+    }
+  });
+  Logger.log(log.join('\n'));
+  try { SpreadsheetApp.getUi().alert('項目名を反映しました\n\n' + log.join('\n')); } catch (e) {}
+}
+
+// スプレッドシートを開いたときに「QSCチェック」メニューを出す
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('QSCチェック')
+    .addItem('項目名を全店舗のシートに反映', '項目名を全店舗のシートに反映')
+    .addItem('集計式を直す', '集計式を直す')
+    .addToUi();
 }
