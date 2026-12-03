@@ -922,16 +922,15 @@
   }
 
   // ---- 起動 ----------------------------------------------------------------
-  // 店舗を選ぶ → その店舗の今月・今週を開く。前に選んだ店舗はこの端末に覚えておく
+  // 開いたら必ず店舗一覧から（前に選んだ店舗は一覧で色を付けておく）
   call('getStores').then(function (stores) {
     S.stores = stores;
     if (!stores.length) { showError('店舗が登録されていません。'); return; }
+    if (stores.length === 1) { openStore(stores[0].id); return; }
     var saved = null;
     try { saved = localStorage.getItem('qsc-store'); } catch (e) {}
-    var hit = stores.filter(function (x) { return x.id === saved; })[0];
-    if (hit) openStore(hit.id);
-    else if (stores.length === 1) openStore(stores[0].id);
-    else showStorePicker();
+    if (stores.some(function (x) { return x.id === saved; })) S.store = saved;
+    showStorePicker();
   }).catch(showError);
 })();
 </script>
