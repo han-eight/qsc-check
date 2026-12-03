@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<title>QSCチェック</title>
+<script src="config.js"></script>
+<style>
+  :root {
+    --bg: #f3f4f6;
+    --card: #ffffff;
+    --ink: #1c2430;
+    --sub: #667085;
+    --line: #e4e7ec;
+    --brand: #1f3a5f;
+    --brand-ink: #ffffff;
+    --good: #1a8f4c;   --good-bg: #e3f5ea;
+    --mid: #b7791f;    --mid-bg: #fdf1dc;
+    --bad: #c8322b;    --bad-bg: #fbe5e3;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f141b; --card: #18202b; --ink: #e8ecf2; --sub: #98a2b3; --line: #2a3442;
+      --brand: #2f5584; --good-bg: #133524; --mid-bg: #3a2c10; --bad-bg: #3d1716;
+      --good: #4cc282; --mid: #e3a63f; --bad: #f0706a;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    font-size: 17px; line-height: 1.55; }
+  button, select, textarea { font: inherit; color: inherit; }
+
+  /* ヘッダー */
+  .top { position: relative; z-index: 20; background: var(--brand); color: var(--brand-ink);
+    padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; }
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .store { font-weight: 700; font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .store small { font-weight: 400; opacity: .8; font-size: 14px; margin-left: 6px; }
+  .month-select { background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 10px;
+    padding: 8px 12px; font-weight: 700; font-size: 17px; }
+  .month-select option { color: #000; }
+  .weeks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+  .week { border: 0; border-radius: 12px; padding: 10px 0 8px; font-size: 18px; background: rgba(255,255,255,.12); color: #fff;
+    font-weight: 700; position: relative; }
+  .week small { display: block; font-weight: 500; font-size: 13px; margin-top: 2px; opacity: .8; line-height: 1.2; }
+  .week.on { background: #fff; color: var(--brand); }
+  .week.on small { opacity: .7; }
+
+  .meta { display: flex; gap: 8px; align-items: center; padding: 12px 16px 0; }
+  .meta label { font-size: 16px; font-weight: 600; color: var(--sub); white-space: nowrap; }
+  .meta select { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px; font-size: 18px; border: 1px solid var(--line);
+    background: var(--card); font-weight: 600; }
+  .meta select.need { border-color: var(--bad); }
+
+  .progress { padding: 12px 16px 0; font-size: 15px; color: var(--sub); }
+  .bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .bar i { display: block; height: 100%; background: var(--good); width: 0; transition: width .25s; }
+
+  /* カテゴリへのジャンプ */
+  .nav { position: sticky; z-index: 15; background: var(--bg); display: flex; gap: 6px; overflow-x: auto;
+    padding: 10px 16px; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav button { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 99px;
+    padding: 9px 16px; font-size: 16px; font-weight: 700; }
+  .nav button span { color: var(--sub); font-weight: 400; margin-left: 4px; }
+
+  main { padding: 0 16px calc(110px + env(safe-area-inset-bottom)); }
+  section { margin-top: 14px; scroll-margin-top: 220px; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 2px 8px; }
+  .sec-head h2 { font-size: 20px; margin: 0; }
+  .rate { font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .rate.none { color: var(--sub); font-weight: 400; font-size: 15px; }
+
+  .item { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 16px 14px 14px; margin-bottom: 12px;
+    border: 2px solid transparent; }
+  .item.unset { border-color: transparent; }
+  .item-title { display: flex; gap: 8px; align-items: flex-start; }
+  .code { flex: none; font-size: 14px; font-weight: 700; background: var(--bg); color: var(--sub); border-radius: 6px;
+    padding: 3px 8px; margin-top: 3px; }
+  .item-title p { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.45; }
+  .hist { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0 2px; font-size: 15px; color: var(--sub); }
+  .hist b { font-weight: 600; }
+  .hist .g { color: var(--good); } .hist .m { color: var(--mid); } .hist .b { color: var(--bad); }
+  .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+  .choice { border: 2.5px solid var(--line); background: var(--card); border-radius: 14px; padding: 12px 0 10px;
+    display: flex; flex-direction: column; align-items: center; line-height: 1.1; min-height: 84px; justify-content: center; }
+  .choice .mk { font-size: 34px; font-weight: 700; }
+  .choice .lb { font-size: 16px; font-weight: 600; color: var(--sub); margin-top: 6px; }
+  .choice.g.on { background: var(--good-bg); border-color: var(--good); color: var(--good); }
+  .choice.m.on { background: var(--mid-bg); border-color: var(--mid); color: var(--mid); }
+  .choice.b.on { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+  .choice.on .lb { color: inherit; }
+  .choice:active { transform: scale(.97); }
+
+  details.memo { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); margin-bottom: 10px; }
+  details.memo summary { list-style: none; padding: 16px; font-size: 17px; font-weight: 600; color: var(--sub); display: flex; justify-content: space-between; }
+  details.memo summary::-webkit-details-marker { display: none; }
+  details.memo summary::after { content: "＋"; }
+  details.memo[open] summary::after { content: "－"; }
+  details.memo summary .has { color: var(--ink); font-weight: 600; }
+  textarea { width: 100%; min-height: 96px; border: 0; border-top: 1px solid var(--line); background: transparent;
+    padding: 12px 14px; border-radius: 0 0 14px 14px; resize: vertical; font-size: 17px; }
+  textarea:focus { outline: 2px solid var(--brand); outline-offset: -2px; }
+  .memo-note { font-size: 14px; color: var(--sub); padding: 0 14px 10px; margin: 0; }
+
+  /* まとめ */
+  .summary { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; margin-bottom: 10px; }
+  .summary table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .summary th, .summary td { padding: 10px 4px; text-align: right; border-bottom: 1px solid var(--line); font-size: 18px; }
+  .summary th:first-child, .summary td:first-child { text-align: left; }
+  .summary th { font-size: 14px; color: var(--sub); font-weight: 600; }
+  .summary tr.total td { font-weight: 700; border-bottom: 0; }
+  .judge { display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 99px; font-weight: 700; font-size: 16px; }
+  .judge.ok { background: var(--good-bg); color: var(--good); }
+  .judge.ng { background: var(--bad-bg); color: var(--bad); }
+  .hint { font-size: 14px; color: var(--sub); margin: 8px 0 0; }
+
+  /* 下部バー */
+  .foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--card); border-top: 1px solid var(--line);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; }
+  .foot .score { flex: 1; min-width: 0; }
+  .foot .score small { display: block; font-size: 13px; color: var(--sub); }
+  .foot .score b { font-size: 26px; font-variant-numeric: tabular-nums; }
+  .save { border: 0; background: var(--brand); color: #fff; font-weight: 700; border-radius: 14px; padding: 16px 24px; min-width: 140px; font-size: 18px; }
+  .save:disabled { opacity: .45; }
+  .save.busy { opacity: .7; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px);
+    background: #1c2430; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 16px; opacity: 0; pointer-events: none;
+    transition: all .25s; z-index: 40; max-width: calc(100% - 32px); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.err { background: var(--bad); }
+  .banner { margin: 12px 16px 0; padding: 10px 12px; border-radius: 10px; background: var(--mid-bg); color: var(--ink); font-size: 15px;
+    display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .banner button { border: 0; background: transparent; color: var(--brand); font-weight: 700; white-space: nowrap; }
+
+  /* タブ */
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: rgba(0,0,0,.18); border-radius: 12px; padding: 4px; margin-bottom: 10px; }
+  .tab { border: 0; background: transparent; color: #fff; font-weight: 700; font-size: 16px; padding: 10px 0; border-radius: 9px; opacity: .85; }
+  .tab.on { background: #fff; color: var(--brand); opacity: 1; }
+
+  /* ダッシュボード */
+  .dash { padding-top: 14px; padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+  .card { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); padding: 16px; margin-bottom: 12px; }
+  .hero { text-align: center; padding: 20px 16px; }
+  .hero-label { font-size: 16px; color: var(--sub); font-weight: 600; }
+  .hero-num { font-size: 56px; font-weight: 800; line-height: 1.15; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
+  .hero-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 16px; color: var(--sub); }
+  .hero-foot .judge { margin: 0; }
+  .judge.none { background: var(--bg); color: var(--sub); }
+  .ok { color: var(--good); } .mid { color: var(--mid); } .ng { color: var(--bad); } .none { color: var(--sub); }
+  .dbar { position: relative; height: 12px; background: var(--line); border-radius: 99px; }
+  .dbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: currentColor; }
+  .dbar i.ok { background: var(--good); } .dbar i.mid { background: var(--mid); } .dbar i.ng { background: var(--bad); }
+  .dbar s { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--ink); opacity: .45; }
+  .qsc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .qsc-card { padding: 14px 10px; text-align: center; margin-bottom: 0; }
+  .qsc-letter { font-size: 26px; font-weight: 800; color: var(--brand); line-height: 1; }
+  .qsc-name { font-size: 14px; color: var(--sub); margin: 4px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qsc-num { font-size: 22px; font-weight: 800; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+  .qsc + .dh { margin-top: 22px; }
+  .dh { font-size: 19px; margin: 22px 2px 10px; }
+  .row { display: grid; grid-template-columns: 92px 1fr 72px; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row-label { font-size: 18px; font-weight: 700; line-height: 1.2; }
+  .row-label small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-num { text-align: right; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .months { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+  .mcol { flex: 1 0 52px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; border-radius: 12px; }
+  .mcol.on { background: var(--bg); }
+  .mval { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mtrack { position: relative; width: 28px; height: 140px; background: var(--line); border-radius: 8px; overflow: visible; }
+  .mtrack i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 8px; }
+  .mtrack i.ok { background: var(--good); } .mtrack i.mid { background: var(--mid); } .mtrack i.ng { background: var(--bad); }
+  .mtrack s { position: absolute; left: -6px; right: -6px; height: 0; border-top: 2px dashed var(--ink); opacity: .45; }
+  .mlabel { font-size: 15px; font-weight: 600; }
+  .weak-top { display: flex; justify-content: space-between; align-items: center; }
+  .weak-num { font-size: 20px; font-weight: 800; }
+  .weak p { margin: 8px 0 10px; font-size: 18px; font-weight: 600; line-height: 1.45; }
+  .marks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 15px; color: var(--sub); }
+  .marks b { font-size: 17px; }
+  .marks b.g { color: var(--good); } .marks b.m { color: var(--mid); } .marks b.b { color: var(--bad); } .marks b.n { opacity: .5; }
+  .memo-label { font-size: 15px; font-weight: 700; color: var(--sub); }
+  .memo-view p { margin: 6px 0 0; font-size: 17px; white-space: pre-wrap; }
+  .empty { color: var(--sub); font-size: 16px; text-align: center; }
+  .hint.center { text-align: center; padding: 0 8px; }
+
+  /* 店舗 */
+  .back-stores { display: inline-flex; align-items: center; border: 1.5px solid rgba(255,255,255,.55); background: rgba(255,255,255,.1);
+    color: #fff; border-radius: 99px; padding: 8px 16px; font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+  .back-stores:active { background: rgba(255,255,255,.25); }
+  .picker { padding: calc(env(safe-area-inset-top) + 32px) 16px 32px; }
+  .picker h1 { font-size: 24px; margin: 0 0 20px; text-align: center; }
+  .store-choice { display: block; width: 100%; border: 2.5px solid var(--line); background: var(--card); border-radius: 16px;
+    padding: 22px 16px; margin-bottom: 12px; font-size: 22px; font-weight: 700; box-shadow: var(--shadow); }
+  .store-choice.on { border-color: var(--brand); color: var(--brand); }
+  .store-choice:active { transform: scale(.98); }
+
+  /* リセット */
+  .progress-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .reset { border: 1.5px solid var(--bad); color: var(--bad); background: var(--card); border-radius: 10px;
+    padding: 7px 12px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+
+  .loading { display: flex; height: 70vh; align-items: center; justify-content: center; color: var(--sub); }
+  .error-box { margin: 40px 16px; padding: 16px; background: var(--bad-bg); color: var(--bad); border-radius: 12px; }
+</style>
+</head>
+<body>
+<div id="app"><div class="loading">読み込み中…</div></div>
+<div id="toast" class="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---- サーバー呼び出し ----------------------------------------------------
+  // GitHub Pages から Apps Script のウェブアプリURLへデータを頼む。
+  // text/plain で送ると、ブラウザの事前確認（CORS）なしで Apps Script に届く。
+  var API_URL = window.QSC_API_URL_FORCE || window.QSC_API_URL || '';
+  function call(name) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (window.google && google.script && google.script.run) { // プレビュー用のダミー
+      return new Promise(function (resolve, reject) {
+        var runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+        runner[name].apply(runner, args);
+      });
+    }
+    if (!API_URL) return Promise.reject(new Error('データの接続先（Apps Script のURL）が設定されていません'));
+    return fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: name, args: args }),
+      redirect: 'follow'
+    }).then(function (res) {
+      if (!res.ok) throw new Error('通信エラー（' + res.status + '）');
+      return res.json();
+    }, function () {
+      throw new Error('通信できませんでした。電波の良いところでもう一度試してください');
+    }).then(function (j) {
+      if (!j || !j.ok) throw new Error((j && j.error) || '不明なエラー');
+      return j.result;
+    });
+  }
+
+  // ---- 状態 ----------------------------------------------------------------
+  var S = {
+    months: [], month: null, week: 1,
+    data: null,          // サーバーから読んだ月シート
+    checker: '',
+    answers: {},         // row -> 'g' | 'm' | 'b' | ''（この週の入力）
+    memos: {},           // row -> text
+    dirty: false, saving: false, restored: false,
+    openMemo: {},        // 開いているメモ欄（描き直しても閉じないように）
+    stores: [], store: null,  // 店舗一覧と選択中の店舗ID
+    view: 'check',       // 'check' = チェック入力, 'dash' = ダッシュボード
+    dash: null,          // ダッシュボード用の全月データ
+    dashMonth: null
+  };
+  var KEYS = ['g', 'm', 'b'];
+  var MARK = { g: '○', m: '△', b: '×' };
+  var WORD = { g: '良い', m: 'まあまあ', b: '悪い' };
+  var POINT = { g: 1, m: 0.5, b: 0 };
+  var UNSET_WORDS = ['ー（未選択）', '-（未選択）', '未選択'];
+
+  function keyOf(v) {
+    v = String(v || '').trim();
+    if (!v || UNSET_WORDS.indexOf(v) >= 0) return '';
+    var c = v.charAt(0);
+    if (c === '○' || c === '〇' || c === '◯') return 'g';
+    if (c === '△') return 'm';
+    if (c === '×' || c === '✕' || c === 'x' || c === 'X') return 'b';
+    return '';
+  }
+  function optionFor(key) {
+    if (!key) return '';
+    var opts = S.data.valueOptions || [];
+    for (var i = 0; i < opts.length; i++) if (keyOf(opts[i]) === key) return opts[i];
+    return MARK[key] + ' ' + WORD[key];
+  }
+  function isUnsetChecker(v) { return !v || UNSET_WORDS.indexOf(v) >= 0; }
+
+  // ---- 計算 ----------------------------------------------------------------
+  function rateOf(keys) {
+    var n = 0, p = 0;
+    keys.forEach(function (k) { if (k) { n++; p += POINT[k]; } });
+    return n ? p / n : null;
+  }
+  function weekKeys(cat, w) {
+    return cat.items.map(function (it) {
+      return w === S.week ? (S.answers[it.row] || '') : keyOf(it.values[w - 1]);
+    });
+  }
+  function catRateWeek(cat, w) { return rateOf(weekKeys(cat, w)); }
+  function catRateMonth(cat) {
+    var all = [];
+    for (var w = 1; w <= 5; w++) all = all.concat(weekKeys(cat, w));
+    return rateOf(all);
+  }
+  function qscCats() {
+    var qsc = S.data.categories.filter(function (c) { return /^【[QSC]】/.test(c.name); });
+    return qsc.length ? qsc : S.data.categories;
+  }
+  // 総合 = Q・S・C の達成率の平均（シートの「総合達成率」と同じ考え方。未入力のカテゴリは除く）
+  function totalRate(fn) {
+    var rs = qscCats().map(fn).filter(function (r) { return r !== null; });
+    if (!rs.length) return null;
+    return rs.reduce(function (a, b) { return a + b; }, 0) / rs.length;
+  }
+  function pct(r) { return r === null ? '—' : (Math.round(r * 1000) / 10).toFixed(1) + '%'; }
+  function targetRate() {
+    var t = String(S.data.target || '').replace('%', '');
+    var n = parseFloat(t);
+    if (isNaN(n)) return 0.9;
+    return n > 1 ? n / 100 : n;
+  }
+
+  // ---- 表示用ラベル ----------------------------------------------------------
+  function shortCat(name) {
+    name = name.replace(/^【対象外】/, '');
+    var m = name.match(/^【([A-Z])】.*?（(.+?)）/);
+    if (m) return m[1] + ' ' + m[2];
+    m = name.match(/^【([A-Z])】(.*)$/);
+    if (m) return m[1] + ' ' + m[2];
+    return name.replace(/チェック$/, '').replace(/^店舗環境・/, '');
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  // メモ欄をカテゴリに対応させる（並び順で対応。最後の余り＝全体総括）
+  function memoForCat(i) {
+    var m = S.data.memos;
+    return m.length === S.data.categories.length + 1 || m.length === S.data.categories.length ? m[i] : null;
+  }
+  function overallMemo() {
+    var m = S.data.memos;
+    if (m.length === S.data.categories.length + 1) return m[m.length - 1];
+    if (m.length && m.length !== S.data.categories.length) return m[m.length - 1];
+    return null;
+  }
+
+  // ---- 下書き（電波が切れても入力が消えないように端末に一時保存）------------
+  function draftKey() { return 'qsc-draft:' + S.store + ':' + S.month + ':' + S.week; }
+  function saveDraft() {
+    try {
+      localStorage.setItem(draftKey(), JSON.stringify({ checker: S.checker, answers: S.answers, memos: S.memos, at: Date.now() }));
+    } catch (e) {}
+  }
+  function clearDraft() { try { localStorage.removeItem(draftKey()); } catch (e) {} }
+  function loadDraft() {
+    try { var s = localStorage.getItem(draftKey()); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+  }
+
+  // ---- 週を読み込む ----------------------------------------------------------
+  function loadWeekState() {
+    var d = S.data;
+    S.answers = {};
+    d.categories.forEach(function (c) {
+      c.items.forEach(function (it) { S.answers[it.row] = keyOf(it.values[S.week - 1]); });
+    });
+    S.memos = {};
+    d.memos.forEach(function (m) { S.memos[m.row] = m.text || ''; });
+    var ch = d.weeks[S.week - 1] ? d.weeks[S.week - 1].checker : '';
+    S.checker = isUnsetChecker(ch) ? '' : ch;
+    S.dirty = false;
+    S.restored = false;
+
+    var draft = loadDraft();
+    if (draft) {
+      var differs = draft.checker !== S.checker ||
+        Object.keys(draft.answers || {}).some(function (k) { return (draft.answers[k] || '') !== (S.answers[k] || ''); }) ||
+        Object.keys(draft.memos || {}).some(function (k) { return (draft.memos[k] || '') !== (S.memos[k] || ''); });
+      if (differs) {
+        Object.keys(draft.answers || {}).forEach(function (k) { if (k in S.answers) S.answers[k] = draft.answers[k]; });
+        Object.keys(draft.memos || {}).forEach(function (k) { if (k in S.memos) S.memos[k] = draft.memos[k]; });
+        S.checker = draft.checker || S.checker;
+        S.dirty = true;
+        S.restored = true;
+      } else {
+        clearDraft();
+      }
+    }
+  }
+
+  // ---- 描画 ----------------------------------------------------------------
+  var app = document.getElementById('app');
+
+  function render() {
+    var d = S.data;
+    var total = 0, done = 0;
+    d.categories.forEach(function (c) { c.items.forEach(function (it) { total++; if (S.answers[it.row]) done++; }); });
+
+    if (S.view === 'dash') { renderDash(); return; }
+    var h = '';
+    h += headerHtml(S.month);
+    h += '<div class="weeks">';
+    for (var w = 1; w <= 5; w++) {
+      var r = totalRate(function (c) { return catRateWeek(c, w); });
+      h += '<button class="week' + (w === S.week ? ' on' : '') + '" data-week="' + w + '">' + w + '週<small>' +
+        (r === null ? '未入力' : pct(r)) + '</small></button>';
+    }
+    h += '</div></header>';
+
+    if (S.restored) {
+      h += '<div class="banner"><span>保存していない入力を復元しました。</span><button id="discard">破棄する</button></div>';
+    }
+
+    h += '<div class="meta"><label for="checker">確認者</label><select id="checker" class="' + (S.checker ? '' : 'need') + '">';
+    h += '<option value="">選んでください</option>';
+    d.checkerOptions.filter(function (o) { return !isUnsetChecker(o); }).forEach(function (o) {
+      h += '<option' + (o === S.checker ? ' selected' : '') + '>' + esc(o) + '</option>';
+    });
+    h += '</select></div>';
+
+    var hasAny = done > 0 || !!S.checker;
+    h += '<div class="progress"><div class="progress-row"><span>' + S.week + '週目の入力 ' + done + ' / ' + total + ' 項目</span>' +
+      (hasAny ? '<button class="reset" id="reset">この週をリセット</button>' : '') + '</div>' +
+      '<div class="bar"><i style="width:' + (total ? done / total * 100 : 0) + '%"></i></div></div>';
+
+    h += '<nav class="nav" id="nav">';
+    d.categories.forEach(function (c, i) {
+      var cd = c.items.filter(function (it) { return S.answers[it.row]; }).length;
+      h += '<button data-jump="cat' + i + '">' + esc(shortCat(c.name)) + '<span>' + cd + '/' + c.items.length + '</span></button>';
+    });
+    h += '<button data-jump="sum">まとめ</button></nav>';
+
+    h += '<main>';
+    d.categories.forEach(function (c, i) {
+      var r = catRateWeek(c, S.week);
+      h += '<section id="cat' + i + '"><div class="sec-head"><h2>' + esc(c.name) + '</h2>' +
+        '<span class="rate' + (r === null ? ' none' : '') + '" data-cat-rate="' + i + '">' + (r === null ? '未入力' : pct(r)) + '</span></div>';
+      c.items.forEach(function (it) { h += itemHtml(it); });
+      var memo = memoForCat(i);
+      if (memo) h += memoHtml(memo);
+      h += '</section>';
+    });
+
+    h += '<section id="sum"><div class="sec-head"><h2>まとめ</h2></div>' + summaryHtml();
+    var om = overallMemo();
+    if (om) h += memoHtml(om, true);
+    h += '</section></main>';
+
+    h += '<div class="foot"><div class="score"><small>' + S.week + '週目の総合（目標 ' + pct(targetRate()) + '）</small><b id="foot-score">' +
+      pct(totalRate(function (c) { return catRateWeek(c, S.week); })) + '</b></div>' +
+      '<button class="save' + (S.saving ? ' busy' : '') + '" id="save"' + (S.dirty && !S.saving ? '' : ' disabled') + '>' +
+      (S.saving ? '保存中…' : S.dirty ? '保存する' : '保存済み') + '</button></div>';
+
+    var y = window.scrollY;
+    app.innerHTML = h;
+    window.scrollTo(0, y);
+    fixNavTop();
+  }
+
+  function headerHtml(month) {
+    var h = '<header class="top">' + (S.stores.length > 1 ? '<button class="back-stores" id="pick-store">‹ 店舗一覧に戻る</button>' : '') + '<div class="tabs"><button class="tab' + (S.view === 'check' ? ' on' : '') + '" data-view="check">チェック入力</button>' +
+      '<button class="tab' + (S.view === 'dash' ? ' on' : '') + '" data-view="dash">ダッシュボード</button></div>';
+    var stName = currentStoreName();
+    h += '<div class="top-row"><div class="store">' + esc(stName) + '</div>';
+    var list = S.view === 'dash' && S.dash ? S.dash.months.map(function (m) { return m.month; }) : S.months;
+    h += '<select class="month-select" id="month">' + list.map(function (m) {
+      return '<option' + (m === month ? ' selected' : '') + '>' + esc(m) + '</option>';
+    }).join('') + '</select></div>';
+    return h;
+  }
+
+  // ---- ダッシュボード --------------------------------------------------------
+  function sheetWeekKeys(cat, w) { return cat.items.map(function (it) { return keyOf(it.values[w - 1]); }); }
+  function sheetCatRate(cat, weeks) {
+    var all = [];
+    weeks.forEach(function (w) { all = all.concat(sheetWeekKeys(cat, w)); });
+    return rateOf(all);
+  }
+  function sheetQscCats(sh) {
+    var q = sh.categories.filter(function (c) { return /^【[QSC]】/.test(c.name); });
+    return q.length ? q : sh.categories.filter(function (c) { return !/^【対象外】/.test(c.name); });
+  }
+  function sheetTotal(sh, weeks) {
+    var rs = sheetQscCats(sh).map(function (c) { return sheetCatRate(c, weeks); }).filter(function (r) { return r !== null; });
+    return rs.length ? rs.reduce(function (a, b) { return a + b; }, 0) / rs.length : null;
+  }
+  function targetOf(sh) {
+    var n = parseFloat(String(sh.target || '').replace('%', ''));
+    if (isNaN(n)) return 0.9;
+    return n > 1 ? n / 100 : n;
+  }
+  var ALL_WEEKS = [1, 2, 3, 4, 5];
+  function tone(r, t) { return r === null ? 'none' : r >= t ? 'ok' : r >= t - 0.15 ? 'mid' : 'ng'; }
+  function barHtml(r, t) {
+    return '<div class="dbar"><i class="' + tone(r, t) + '" style="width:' + (r === null ? 0 : Math.round(r * 100)) + '%"></i>' +
+      '<s style="left:' + Math.round(t * 100) + '%"></s></div>';
+  }
+
+  function loadDash() {
+    app.innerHTML = headerHtml(S.dashMonth || S.month) + '</header><div class="loading">集計を読み込み中…</div>';
+    call('getDashboard', S.store).then(function (res) {
+      S.dash = res;
+      if (!S.dashMonth || !res.months.some(function (m) { return m.month === S.dashMonth; })) S.dashMonth = S.month;
+      render();
+    }).catch(showError);
+  }
+
+  function renderDash() {
+    if (!S.dash) { loadDash(); return; }
+    var months = S.dash.months;
+    var sh = months.filter(function (m) { return m.month === S.dashMonth; })[0] || months[months.length - 1];
+    var t = targetOf(sh);
+    var total = sheetTotal(sh, ALL_WEEKS);
+    var h = headerHtml(sh.month) + '</header>';
+    h += '<main class="dash">';
+
+    // 今月の総合
+    h += '<div class="card hero"><div class="hero-label">' + esc(sh.month) + 'の総合達成率</div>';
+    h += '<div class="hero-num ' + tone(total, t) + '">' + pct(total) + '</div>';
+    h += barHtml(total, t);
+    h += '<div class="hero-foot"><span>目標 ' + pct(t) + '</span>' +
+      (total === null ? '<span class="judge none">まだ入力なし</span>' : '<span class="judge ' + (total >= t ? 'ok' : 'ng') + '">' + (total >= t ? '目標達成' : '要改善') + '</span>') + '</div></div>';
+
+    // Q・S・C
+    h += '<div class="qsc">';
+    sheetQscCats(sh).forEach(function (c) {
+      var r = sheetCatRate(c, ALL_WEEKS);
+      var m = c.name.match(/^【([A-Z])】.*?（(.+?)）/);
+      h += '<div class="card qsc-card"><div class="qsc-letter">' + esc(m ? m[1] : '') + '</div><div class="qsc-name">' + esc(m ? m[2] : shortCat(c.name)) + '</div>' +
+        '<div class="qsc-num ' + tone(r, t) + '">' + pct(r) + '</div>' + barHtml(r, t) + '</div>';
+    });
+    h += '</div>';
+
+    // 週ごと
+    h += '<h3 class="dh">週ごとの達成率</h3><div class="card">';
+    ALL_WEEKS.forEach(function (w) {
+      var r = sheetTotal(sh, [w]);
+      var ch = sh.weeks[w - 1] ? sh.weeks[w - 1].checker : '';
+      h += '<div class="row"><div class="row-label">' + w + '週<small>' + (isUnsetChecker(ch) ? '' : esc(ch)) + '</small></div>' +
+        '<div class="row-bar">' + barHtml(r, t) + '</div><div class="row-num ' + tone(r, t) + '">' + (r === null ? '未入力' : pct(r)) + '</div></div>';
+    });
+    h += '</div>';
+
+    // 月ごと
+    h += '<h3 class="dh">月ごとの推移</h3><div class="card"><div class="months">';
+    months.slice(-12).forEach(function (m) {
+      var r = sheetTotal(m, ALL_WEEKS), mt = targetOf(m);
+      var label = m.month.replace(/^\d{4}年/, '');
+      h += '<button class="mcol' + (m.month === sh.month ? ' on' : '') + '" data-dash-month="' + esc(m.month) + '">' +
+        '<span class="mval">' + (r === null ? '—' : Math.round(r * 100) + '%') + '</span>' +
+        '<span class="mtrack"><i class="' + tone(r, mt) + '" style="height:' + (r === null ? 0 : Math.round(r * 100)) + '%"></i><s style="bottom:' + Math.round(mt * 100) + '%"></s></span>' +
+        '<span class="mlabel">' + esc(label) + '</span></button>';
+    });
+    h += '</div><p class="hint">点線が目標。月をタップするとその月を表示します。</p></div>';
+
+    // 気をつけたい項目
+    var weak = [];
+    sh.categories.forEach(function (c) {
+      if (/^【対象外】/.test(c.name)) return;
+      c.items.forEach(function (it) {
+        var r = rateOf(it.values.map(keyOf));
+        if (r !== null && r < 1) weak.push({ it: it, r: r });
+      });
+    });
+    weak.sort(function (a, b) { return a.r - b.r; });
+    h += '<h3 class="dh">気をつけたい項目</h3>';
+    if (!weak.length) {
+      h += '<div class="card empty">△や×の項目はありません</div>';
+    } else {
+      weak.slice(0, 8).forEach(function (x) {
+        var marks = x.it.values.map(function (v, i) {
+          var k = keyOf(v);
+          return '<span class="wk">' + (i + 1) + '週 <b class="' + (k || 'n') + '">' + (k ? MARK[k] : '－') + '</b></span>';
+        }).join('');
+        h += '<div class="card weak"><div class="weak-top"><span class="code">' + esc(x.it.code) + '</span><span class="weak-num ' + tone(x.r, t) + '">' + pct(x.r) + '</span></div>' +
+          '<p>' + esc(x.it.title) + '</p><div class="marks">' + marks + '</div></div>';
+      });
+    }
+
+    // 改善メモ
+    var memos = sh.memos.filter(function (m) { return String(m.text || '').trim(); });
+    h += '<h3 class="dh">改善メモ</h3>';
+    if (!memos.length) h += '<div class="card empty">メモはまだありません</div>';
+    memos.forEach(function (m) {
+      h += '<div class="card memo-view"><div class="memo-label">' + esc(m.label.replace(/^【対象外】/, '')) + '</div><p>' + esc(m.text) + '</p></div>';
+    });
+
+    h += '<p class="hint center">○=100点、△=50点、×=0点。未入力は計算に入れません。総合はQ・S・Cの平均です。</p>';
+    h += '</main>';
+    app.innerHTML = h;
+  }
+
+  function itemHtml(it) {
+    var cur = S.answers[it.row] || '';
+    var h = '<div class="item" data-row="' + it.row + '"><div class="item-title"><span class="code">' + esc(it.code) + '</span><p>' + esc(it.title) + '</p></div>';
+    var hist = [];
+    for (var w = 1; w <= 5; w++) {
+      if (w === S.week) continue;
+      var k = keyOf(it.values[w - 1]);
+      if (k) hist.push('<span>' + w + '週 <b class="' + k + '">' + MARK[k] + '</b></span>');
+    }
+    if (hist.length) h += '<div class="hist">' + hist.join('') + '</div>';
+    h += '<div class="choices">';
+    KEYS.forEach(function (k) {
+      h += '<button class="choice ' + k + (cur === k ? ' on' : '') + '" data-set="' + k + '" aria-pressed="' + (cur === k) + '">' +
+        '<span class="mk">' + MARK[k] + '</span><span class="lb">' + WORD[k] + '</span></button>';
+    });
+    h += '</div></div>';
+    return h;
+  }
+
+  function memoHtml(m, open) {
+    var text = S.memos[m.row] || '';
+    var label = /メモ|総括|アクション/.test(m.label) ? m.label : '改善メモ（' + m.label + '）';
+    return '<details class="memo" data-memo-box="' + m.row + '"' + ((m.row in S.openMemo ? S.openMemo[m.row] : (open || text)) ? ' open' : '') + '><summary><span class="' + (text ? 'has' : '') + '">' + esc(label) +
+      '</span></summary><textarea data-memo="' + m.row + '" placeholder="気づいたこと・改善点を入力">' + esc(text) + '</textarea>' +
+      '<p class="memo-note">メモは月ごとに1つの欄です（週ごとではありません）。</p></details>';
+  }
+
+  function summaryHtml() {
+    var cats = S.data.categories;
+    var h = '<div class="summary"><table><thead><tr><th>項目</th><th>' + S.week + '週目</th><th>今月累計</th></tr></thead><tbody>';
+    cats.forEach(function (c) {
+      h += '<tr><td>' + esc(shortCat(c.name)) + '</td><td>' + pct(catRateWeek(c, S.week)) + '</td><td>' + pct(catRateMonth(c)) + '</td></tr>';
+    });
+    var tw = totalRate(function (c) { return catRateWeek(c, S.week); });
+    var tm = totalRate(catRateMonth);
+    h += '<tr class="total"><td>総合（Q・S・C）</td><td>' + pct(tw) + '</td><td>' + pct(tm) + '</td></tr></tbody></table>';
+    if (tm !== null) {
+      var ok = tm >= targetRate();
+      h += '<span class="judge ' + (ok ? 'ok' : 'ng') + '">今月 ' + (ok ? '目標達成' : '要改善') + '（目標 ' + pct(targetRate()) + '）</span>';
+    }
+    h += '<p class="hint">○=100点、△=50点、×=0点。未入力の項目は計算に入れません。</p></div>';
+    return h;
+  }
+
+  // 部分更新（ボタンを押すたびに全体を描き直すと入力中のメモが飛ぶので、数字だけ更新）
+  function refreshNumbers() { render(); }
+
+  function fixNavTop() {
+    var top = document.querySelector('.top');
+    var nav = document.getElementById('nav');
+    if (!top || !nav) return;
+    nav.style.top = '0px';
+    document.querySelectorAll('section').forEach(function (s) {
+      s.style.scrollMarginTop = (nav.offsetHeight + 8) + 'px';
+    });
+  }
+
+  // ---- 操作 ----------------------------------------------------------------
+  function markDirty() { S.dirty = true; saveDraft(); }
+
+  app.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.view) {
+      if (b.dataset.view === S.view) return;
+      S.view = b.dataset.view;
+      if (S.view === 'dash') { S.dash = null; S.dashMonth = S.month; }
+      render(); window.scrollTo(0, 0);
+      return;
+    }
+    if (b.dataset.dashMonth) { S.dashMonth = b.dataset.dashMonth; render(); window.scrollTo(0, 0); return; }
+    if (b.dataset.set) {
+      var row = b.closest('.item').dataset.row;
+      S.answers[row] = S.answers[row] === b.dataset.set ? '' : b.dataset.set; // もう一度押すと取り消し
+      markDirty();
+      refreshNumbers();
+    } else if (b.dataset.week) {
+      switchTo(S.month, Number(b.dataset.week));
+    } else if (b.dataset.jump) {
+      var el = document.getElementById(b.dataset.jump);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (b.id === 'reset') {
+      resetWeek();
+    } else if (b.id === 'pick-store') {
+      if (S.dirty && !confirm('保存していない入力があります。店舗を切り替えますか？\n（入力はこの端末に下書きとして残ります）')) return;
+      showStorePicker();
+    } else if (b.dataset.store) {
+      openStore(b.dataset.store);
+    } else if (b.id === 'save') {
+      save();
+    } else if (b.id === 'discard') {
+      clearDraft();
+      loadWeekState();
+      render();
+    }
+  });
+
+  app.addEventListener('change', function (e) {
+    if (e.target.id === 'checker') { S.checker = e.target.value; markDirty(); render(); }
+    if (e.target.id === 'month') {
+      if (S.view === 'dash') { S.dashMonth = e.target.value; render(); window.scrollTo(0, 0); }
+      else switchTo(e.target.value, S.week, e.target);
+    }
+  });
+
+  app.addEventListener('input', function (e) {
+    if (e.target.dataset && e.target.dataset.memo) {
+      S.memos[e.target.dataset.memo] = e.target.value;
+      var first = !S.dirty;
+      markDirty();
+      if (first) { // 保存ボタンだけ有効にする（テキスト入力中に全体を描き直さない）
+        var sv = document.getElementById('save');
+        if (sv) { sv.disabled = false; sv.textContent = '保存する'; }
+      }
+    }
+  });
+
+  app.addEventListener('toggle', function (e) {
+    var row = e.target.dataset && e.target.dataset.memoBox;
+    if (row) S.openMemo[row] = e.target.open;
+  }, true);
+
+  window.addEventListener('beforeunload', function (e) {
+    if (S.dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
+  window.addEventListener('resize', fixNavTop);
+
+  function switchTo(month, week, selectEl) {
+    if (month === S.month && week === S.week) return;
+    if (S.dirty && !confirm('保存していない入力があります。このまま切り替えますか？\n（入力はこの端末に下書きとして残ります）')) {
+      if (selectEl) selectEl.value = S.month;
+      return;
+    }
+    if (month !== S.month) {
+      app.innerHTML = '<div class="loading">読み込み中…</div>';
+      call('getMonthData', S.store, month).then(function (data) {
+        S.month = month; S.week = week; S.data = data;
+        loadWeekState(); render(); window.scrollTo(0, 0);
+      }).catch(showError);
+    } else {
+      S.week = week;
+      loadWeekState(); render(); window.scrollTo(0, 0);
+    }
+  }
+
+  function save() {
+    if (S.saving) return;
+    if (!S.checker) {
+      toast('確認者を選んでください', true);
+      var sel = document.getElementById('checker');
+      if (sel) { window.scrollTo({ top: 0, behavior: 'smooth' }); sel.focus(); }
+      return;
+    }
+    // 読み込んだ時から変わった項目・メモだけを送る（同じ週を別の人が同時に入力しても消し合わないように）
+    var answers = {}, memos = {}, orig = {};
+    S.data.categories.forEach(function (c) { c.items.forEach(function (it) { orig[it.row] = keyOf(it.values[S.week - 1]); }); });
+    Object.keys(S.answers).forEach(function (row) {
+      if ((S.answers[row] || '') !== (orig[row] || '')) answers[row] = optionFor(S.answers[row]);
+    });
+    S.data.memos.forEach(function (m) {
+      if ((S.memos[m.row] || '') !== String(m.text || '')) memos[m.row] = S.memos[m.row];
+    });
+    var payload = { store: S.store, month: S.month, week: S.week, checker: S.checker, answers: answers, memos: memos };
+    S.saving = true; render();
+    call('saveWeek', payload).then(function (data) {
+      S.data = data; S.saving = false;
+      clearDraft();
+      loadWeekState();
+      render();
+      toast(S.week + '週目を保存しました');
+    }).catch(function (err) {
+      S.saving = false; render();
+      toast('保存できませんでした：' + (err && err.message ? err.message : err) + '（入力はこの端末に残っています）', true);
+    });
+  }
+
+  // この週の○△×と確認者をすべて消して保存する（メモは月で共通なので残す）
+  function resetWeek() {
+    if (S.saving) return;
+    if (!confirm(S.month + ' ' + S.week + '週目の入力（○△×と確認者）をすべて消します。\nよろしいですか？\n\n※改善メモは消えません')) return;
+    var answers = {};
+    S.data.categories.forEach(function (c) {
+      c.items.forEach(function (it) { if (keyOf(it.values[S.week - 1])) answers[it.row] = ''; });
+    });
+    var ch = S.data.weeks[S.week - 1] ? S.data.weeks[S.week - 1].checker : '';
+    // シートにまだ何も無ければ、画面の入力を消すだけ
+    if (!Object.keys(answers).length && isUnsetChecker(ch)) {
+      clearDraft(); loadWeekState(); render();
+      toast(S.week + '週目の入力を消しました');
+      return;
+    }
+    S.saving = true; render();
+    call('saveWeek', { store: S.store, month: S.month, week: S.week, checker: '', answers: answers, memos: {} }).then(function (data) {
+      S.data = data; S.saving = false;
+      clearDraft(); loadWeekState(); render();
+      toast(S.week + '週目をリセットしました');
+    }).catch(function (err) {
+      S.saving = false; render();
+      toast('リセットできませんでした：' + (err && err.message ? err.message : err), true);
+    });
+  }
+
+  function currentStoreName() {
+    var st = S.stores.filter(function (x) { return x.id === S.store; })[0];
+    return st ? st.name : (S.data && S.data.store) || 'QSCチェック';
+  }
+
+  function showStorePicker() {
+    var h = '<div class="picker"><h1>店舗を選んでください</h1>';
+    S.stores.forEach(function (st) {
+      h += '<button class="store-choice' + (st.id === S.store ? ' on' : '') + '" data-store="' + esc(st.id) + '">' + esc(st.name) + '</button>';
+    });
+    h += '</div>';
+    app.innerHTML = h;
+    window.scrollTo(0, 0);
+  }
+
+  function openStore(id) {
+    var same = id === S.store && S.data;
+    try { localStorage.setItem('qsc-store', id); } catch (e) {}
+    if (same) { render(); return; }
+    S.store = id; S.data = null; S.dash = null;
+    app.innerHTML = '<div class="loading">読み込み中…</div>';
+    call('getInitData', id).then(function (init) {
+      if (!init.months.length || !init.sheet) {
+        showError('この店舗のスプレッドシートに「2026年12月」のような名前の月シートが見つかりません。');
+        return;
+      }
+      S.months = init.months;
+      S.month = init.defaultMonth;
+      S.week = init.defaultWeek;
+      S.data = init.sheet;
+      loadWeekState();
+      render();
+      window.scrollTo(0, 0);
+    }).catch(showError);
+  }
+
+  var toastTimer;
+  function toast(msg, isErr) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (isErr ? ' err' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = 'toast' + (isErr ? ' err' : ''); }, isErr ? 6000 : 2500);
+  }
+
+  function showError(err) {
+    app.innerHTML = '<div class="error-box">読み込めませんでした。<br>' + esc(err && err.message ? err.message : err) + '</div>';
+  }
+
+  // ---- 起動 ----------------------------------------------------------------
+  // 店舗を選ぶ → その店舗の今月・今週を開く。前に選んだ店舗はこの端末に覚えておく
+  call('getStores').then(function (stores) {
+    S.stores = stores;
+    if (!stores.length) { showError('店舗が登録されていません。'); return; }
+    var saved = null;
+    try { saved = localStorage.getItem('qsc-store'); } catch (e) {}
+    var hit = stores.filter(function (x) { return x.id === saved; })[0];
+    if (hit) openStore(hit.id);
+    else if (stores.length === 1) openStore(stores[0].id);
+    else showStorePicker();
+  }).catch(showError);
+})();
+</script>
+</body>
+</html>

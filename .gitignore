@@ -1,0 +1,5 @@
+.DS_Store
+.claude/
+preview/index.html
+preview/fetch-test.html
+preview/config.js
