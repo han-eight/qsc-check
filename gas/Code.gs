@@ -92,7 +92,7 @@ function getMonthData(storeId, monthName) {
 function getDashboard(storeId) {
   var ss = openStore_(storeId);
   return {
-    months: monthNames_(ss).map(function (n) { return readMonth_(ss.getSheetByName(n)); })
+    months: monthNames_(ss).map(function (n) { return readMonth_(ss.getSheetByName(n), true); })
   };
 }
 
@@ -102,7 +102,7 @@ function getDashboard(storeId) {
  *   store: '<店舗ID>',
  *   month: '2026年12月', week: 1..5, checker: 'スタッフA',
  *   answers: { '<行番号>': '○ 良い' | '△ まあまあ' | '× 悪い' | '' },
- *   memos:   { '<行番号>': 'テキスト' }
+ *   memos:   { '<行番号>': 'テキスト' }   // その週の欄に書く
  * }
  */
 function saveWeek(payload) {
@@ -137,14 +137,14 @@ function saveWeek(payload) {
       sheet.getRange(row, col).setValue(v);
     });
 
-    // メモ（その月で共通の欄。入力画面で編集した全文で上書き）
+    // メモ（週ごとの欄。入力画面で編集した全文で上書き）
     var memoRows = {};
     layout.memos.forEach(function (m) { memoRows[m.row] = true; });
     var memos = payload.memos || {};
     Object.keys(memos).forEach(function (key) {
       var row = Number(key);
       if (!memoRows[row]) throw new Error('メモ欄の行が見つかりません: ' + key);
-      sheet.getRange(row, FIRST_WEEK_COL).setValue(memos[key] || '');
+      sheet.getRange(row, col).setValue(memos[key] || '');
     });
 
     SpreadsheetApp.flush();
@@ -221,7 +221,8 @@ function getMonthSheet_(ss, monthName) {
   return sheet;
 }
 
-function readMonth_(sheet) {
+// light = true のときは、プルダウンの選択肢を読まない（ダッシュボード用に速くする）
+function readMonth_(sheet, light) {
   var lastRow = sheet.getLastRow();
   var width = FIRST_WEEK_COL + WEEK_COUNT; // B〜H列あたりまで
   var values = sheet.getRange(1, 1, lastRow, width).getDisplayValues();
@@ -274,14 +275,16 @@ function readMonth_(sheet) {
     for (r = memoHeaderRow + 1; r <= lastRow; r++) {
       l = label(r);
       if (!l) break;
-      memos.push({ row: r, label: l, text: sheet.getRange(r, FIRST_WEEK_COL).getValue() || '' });
+      var texts = [];
+      for (w = 0; w < WEEK_COUNT; w++) texts.push(String(values[r - 1][FIRST_WEEK_COL - 1 + w] || ''));
+      memos.push({ row: r, label: l, texts: texts });
     }
   }
 
   // 選択肢（プルダウンの設定から取得）
-  var checkerOptions = listOptions_(sheet.getRange(checkerRow, FIRST_WEEK_COL));
+  var checkerOptions = light ? [] : listOptions_(sheet.getRange(checkerRow, FIRST_WEEK_COL));
   var firstItemRow = categories.length ? categories[0].items[0].row : null;
-  var valueOptions = firstItemRow ? listOptions_(sheet.getRange(firstItemRow, FIRST_WEEK_COL)) : [];
+  var valueOptions = (!light && firstItemRow) ? listOptions_(sheet.getRange(firstItemRow, FIRST_WEEK_COL)) : [];
   if (!valueOptions.length) valueOptions = ['○ 良い', '△ まあまあ', '× 悪い', 'ー（未選択）'];
 
   return {

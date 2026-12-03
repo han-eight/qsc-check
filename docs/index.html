@@ -197,6 +197,15 @@
   .marks b.g { color: var(--good); } .marks b.m { color: var(--mid); } .marks b.b { color: var(--bad); } .marks b.n { opacity: .5; }
   .memo-label { font-size: 15px; font-weight: 700; color: var(--sub); }
   .memo-view p { margin: 6px 0 0; font-size: 17px; white-space: pre-wrap; }
+  .memo-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0 2px; }
+  .memo-row + .memo-row { border-top: 1px solid var(--line); margin-top: 8px; }
+  .memo-row p { margin: 0; flex: 1; line-height: 1.55; }
+  .memo-tag { flex: none; min-width: 44px; text-align: center; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--bg);
+    border-radius: 6px; padding: 3px 6px; margin-top: 2px; }
+  .memo-none { color: var(--sub); font-size: 15px !important; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--line); border-radius: 12px; padding: 4px; margin: 0 0 12px; }
+  .seg button { border: 0; background: transparent; color: var(--sub); font-weight: 700; font-size: 16px; padding: 10px 0; border-radius: 9px; }
+  .seg button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
   .empty { color: var(--sub); font-size: 16px; text-align: center; }
   .hint.center { text-align: center; padding: 0 8px; }
 
@@ -343,6 +352,8 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  // その週のメモ（シートは週ごとに1列）
+  function memoText(m, w) { return String((m.texts ? m.texts[w - 1] : (w === 1 ? m.text : '')) || ''); }
   // メモ欄をカテゴリに対応させる（並び順で対応。最後の余り＝全体総括）
   function memoForCat(i) {
     var m = S.data.memos;
@@ -375,7 +386,7 @@
       c.items.forEach(function (it) { S.answers[it.row] = keyOf(it.values[S.week - 1]); });
     });
     S.memos = {};
-    d.memos.forEach(function (m) { S.memos[m.row] = m.text || ''; });
+    d.memos.forEach(function (m) { S.memos[m.row] = memoText(m, S.week); });
     var ch = d.weeks[S.week - 1] ? d.weeks[S.week - 1].checker : '';
     S.checker = isUnsetChecker(ch) ? '' : ch;
     S.dirty = false;
@@ -506,6 +517,26 @@
       '<s style="left:' + Math.round(t * 100) + '%"></s></div>';
   }
 
+  // 保存した月だけダッシュボードの控えを差し替える（もう一度全部読み込まなくて済むように）
+  function updateDashMonth(data) {
+    if (!S.dash) return;
+    var i = S.dash.months.map(function (m) { return m.month; }).indexOf(data.month);
+    if (i >= 0) S.dash.months[i] = data;
+  }
+  // 控えがあるときはすぐ表示して、裏で最新を読み直す
+  function refreshDash() {
+    var store = S.store;
+    call('getDashboard', store).then(function (res) {
+      if (store !== S.store) return;
+      S.dash = res;
+      if (S.view === 'dash') render();
+    }).catch(function () {});
+  }
+  function prefetchDash() {
+    var store = S.store;
+    call('getDashboard', store).then(function (res) { if (store === S.store && !S.dash) S.dash = res; }).catch(function () {});
+  }
+
   function loadDash() {
     app.innerHTML = headerHtml(S.dashMonth || S.month) + '</header><div class="loading">集計を読み込み中…</div>';
     call('getDashboard', S.store).then(function (res) {
@@ -588,16 +619,47 @@
     }
 
     // 改善メモ
-    var memos = sh.memos.filter(function (m) { return String(m.text || '').trim(); });
-    h += '<h3 class="dh">改善メモ</h3>';
-    if (!memos.length) h += '<div class="card empty">メモはまだありません</div>';
-    memos.forEach(function (m) {
-      h += '<div class="card memo-view"><div class="memo-label">' + esc(m.label.replace(/^【対象外】/, '')) + '</div><p>' + esc(m.text) + '</p></div>';
-    });
+    h += memoDashHtml(sh);
 
     h += '<p class="hint center">○=100点、△=50点、×=0点。未入力は計算に入れません。総合はQ・S・Cの平均です。</p>';
     h += '</main>';
     app.innerHTML = h;
+  }
+
+  // ダッシュボードの改善メモ: 「分類ごと」（Q・S・Cごとに週を並べる）と「週ごと」（週ごとに分類を並べる）を切り替え
+  function memoDashHtml(sh) {
+    var by = S.memoBy || 'cat';
+    var has = sh.memos.some(function (m) { return ALL_WEEKS.some(function (w) { return memoText(m, w).trim(); }); });
+    var h = '<h3 class="dh">改善メモ</h3>';
+    h += '<div class="seg"><button class="' + (by === 'cat' ? 'on' : '') + '" data-memo-by="cat">Q・S・Cごと</button>' +
+      '<button class="' + (by === 'week' ? 'on' : '') + '" data-memo-by="week">週ごと</button></div>';
+    if (!has) return h + '<div class="card empty">メモはまだありません</div>';
+    var lbl = function (m) { return m.label.replace(/^【対象外】/, ''); };
+    if (by === 'cat') {
+      sh.memos.forEach(function (m) {
+        var rows = ALL_WEEKS.filter(function (w) { return memoText(m, w).trim(); });
+        h += '<div class="card memo-view"><div class="memo-label">' + esc(lbl(m)) + '</div>';
+        if (!rows.length) h += '<p class="memo-none">メモなし</p>';
+        rows.forEach(function (w) {
+          h += '<div class="memo-row"><span class="memo-tag">' + w + '週</span><p>' + esc(memoText(m, w)) + '</p></div>';
+        });
+        h += '</div>';
+      });
+    } else {
+      ALL_WEEKS.forEach(function (w) {
+        var rows = sh.memos.filter(function (m) { return memoText(m, w).trim(); });
+        if (!rows.length) return;
+        h += '<div class="card memo-view"><div class="memo-label">' + w + '週目</div>';
+        rows.forEach(function (m) {
+          h += '<div class="memo-row"><span class="memo-tag">' + esc(shortMemo(lbl(m))) + '</span><p>' + esc(memoText(m, w)) + '</p></div>';
+        });
+        h += '</div>';
+      });
+    }
+    return h;
+  }
+  function shortMemo(l) {
+    return l.replace(/^【([QSC])】/, '$1 ').replace(/チェック$/, '').replace(/・次回アクション$/, '');
   }
 
   function itemHtml(it) {
@@ -626,7 +688,7 @@
     var label = /メモ|総括|アクション/.test(m.label) ? m.label : '改善メモ（' + m.label + '）';
     return '<details class="memo" data-memo-box="' + m.row + '"' + ((m.row in S.openMemo ? S.openMemo[m.row] : (open || text)) ? ' open' : '') + '><summary><span class="' + (text ? 'has' : '') + '">' + esc(label) +
       '</span></summary><textarea data-memo="' + m.row + '" placeholder="気づいたこと・改善点を入力">' + esc(text) + '</textarea>' +
-      '<p class="memo-note">メモは月ごとに1つの欄です（週ごとではありません）。</p></details>';
+      '<p class="memo-note">' + S.week + '週目のメモです。</p></details>';
   }
 
   function summaryHtml() {
@@ -668,10 +730,11 @@
     if (b.dataset.view) {
       if (b.dataset.view === S.view) return;
       S.view = b.dataset.view;
-      if (S.view === 'dash') { S.dash = null; S.dashMonth = S.month; }
+      if (S.view === 'dash') { S.dashMonth = S.month; if (S.dash) refreshDash(); }
       render(); window.scrollTo(0, 0);
       return;
     }
+    if (b.dataset.memoBy) { S.memoBy = b.dataset.memoBy; render(); return; }
     if (b.dataset.dashMonth) { S.dashMonth = b.dataset.dashMonth; render(); window.scrollTo(0, 0); return; }
     if (b.dataset.set) {
       var row = b.closest('.item').dataset.row;
@@ -762,12 +825,13 @@
       if ((S.answers[row] || '') !== (orig[row] || '')) answers[row] = optionFor(S.answers[row]);
     });
     S.data.memos.forEach(function (m) {
-      if ((S.memos[m.row] || '') !== String(m.text || '')) memos[m.row] = S.memos[m.row];
+      if ((S.memos[m.row] || '') !== memoText(m, S.week)) memos[m.row] = S.memos[m.row];
     });
     var payload = { store: S.store, month: S.month, week: S.week, checker: S.checker, answers: answers, memos: memos };
     S.saving = true; render();
     call('saveWeek', payload).then(function (data) {
       S.data = data; S.saving = false;
+      updateDashMonth(data);
       clearDraft();
       loadWeekState();
       render();
@@ -778,24 +842,27 @@
     });
   }
 
-  // この週の○△×と確認者をすべて消して保存する（メモは月で共通なので残す）
+  // この週の○△×・確認者・改善メモをすべて消して保存する
   function resetWeek() {
     if (S.saving) return;
-    if (!confirm(S.month + ' ' + S.week + '週目の入力（○△×と確認者）をすべて消します。\nよろしいですか？\n\n※改善メモは消えません')) return;
+    if (!confirm(S.month + ' ' + S.week + '週目の入力（○△×・確認者・改善メモ）をすべて消します。\nよろしいですか？')) return;
     var answers = {};
     S.data.categories.forEach(function (c) {
       c.items.forEach(function (it) { if (keyOf(it.values[S.week - 1])) answers[it.row] = ''; });
     });
+    var memos = {};
+    S.data.memos.forEach(function (m) { if (memoText(m, S.week).trim()) memos[m.row] = ''; });
     var ch = S.data.weeks[S.week - 1] ? S.data.weeks[S.week - 1].checker : '';
     // シートにまだ何も無ければ、画面の入力を消すだけ
-    if (!Object.keys(answers).length && isUnsetChecker(ch)) {
+    if (!Object.keys(answers).length && !Object.keys(memos).length && isUnsetChecker(ch)) {
       clearDraft(); loadWeekState(); render();
       toast(S.week + '週目の入力を消しました');
       return;
     }
     S.saving = true; render();
-    call('saveWeek', { store: S.store, month: S.month, week: S.week, checker: '', answers: answers, memos: {} }).then(function (data) {
+    call('saveWeek', { store: S.store, month: S.month, week: S.week, checker: '', answers: answers, memos: memos }).then(function (data) {
       S.data = data; S.saving = false;
+      updateDashMonth(data);
       clearDraft(); loadWeekState(); render();
       toast(S.week + '週目をリセットしました');
     }).catch(function (err) {
@@ -837,6 +904,7 @@
       loadWeekState();
       render();
       window.scrollTo(0, 0);
+      setTimeout(prefetchDash, 300); // ダッシュボードを先に読んでおく（押したらすぐ出るように）
     }).catch(showError);
   }
 

@@ -11,7 +11,7 @@
       { name: '【S】Service（サービス）', items: items([[28,'S-1','明るく元気な挨拶とアイコンタクト（入退店時）',['○ 良い','','','','']],[29,'S-2','身だしなみ・清潔なユニフォームの着用',['○ 良い','','','','']],[30,'S-3','笑顔・丁寧な言葉遣いとクッション言葉の活用',['○ 良い','','','','']],[31,'S-4','お客様のニーズへの先読み・迅速な対応',['○ 良い','','','','']],[32,'S-5','オーダーの正確な復唱と提供時の配慮',['○ 良い','','','','']],[33,'S-6','クレーム・ご指摘発生時の迅速かつ誠実な初期対応',['○ 良い','','','','']],[34,'S-7','スタッフ間の連携・声掛け（ホール・キッチン連携）',['○ 良い','','','','']]]) },
       { name: '【C】Cleanliness（清潔さ）', items: items([[36,'C-1','客席テーブル・椅子・メニュー表の清掃と消毒',['○ 良い','','','','']],[37,'C-2','床面・壁面・ガラス・入口周辺の清掃状況',['○ 良い','','','','']],[38,'C-3','トイレ・洗面台の定期清掃と備品（ペーパー等）補充',['○ 良い','','','','']],[39,'C-4','厨房・作業台・シンク周りの衛生状態と整理整頓',['○ 良い','','','','']],[40,'C-5','調理器具・食器類の洗浄・殺菌・保管状態',['○ 良い','','','','']],[41,'C-6','ゴミ箱の回収頻度・分別とバックヤードの整理整頓',['○ 良い','','','','']],[42,'C-7','スタッフの手洗い・アルコール消毒・衛生ルールの徹底',['○ 良い','','','','']]]) }
     ],
-    memos: [{row:45,label:'基本チェック',text:''},{row:46,label:'【Q】品質管理',text:''},{row:47,label:'【S】サービス',text:''},{row:48,label:'【C】清潔さ',text:''},{row:49,label:'全体総括・次回アクション',text:''}],
+    memos: [{row:45,label:'基本チェック',texts:['','','','','']},{row:46,label:'【Q】品質管理',texts:['','','','','']},{row:47,label:'【S】サービス',texts:['','','','','']},{row:48,label:'【C】清潔さ',texts:['','','','','']},{row:49,label:'全体総括・次回アクション',texts:['','','','','']}],
     checkerOptions: ['スタッフA','スタッフB','スタッフC','その他','ー（未選択）'],
     valueOptions: V
   };
@@ -30,7 +30,7 @@
     s.month = month; s.store = store.name;
     s.weeks.forEach(function (w) { w.checker = ''; });
     s.categories.forEach(function (c) { c.items.forEach(function (it) { it.values = ['', '', '', '', '']; }); });
-    s.memos.forEach(function (m) { m.text = ''; });
+    s.memos.forEach(function (m) { m.texts = ['', '', '', '', '']; });
     return s;
   }
   STORES.forEach(function (st) { db[st.id] = {}; MONTHS.forEach(function (m) { db[st.id][m] = blank(st, m); }); });
@@ -49,7 +49,7 @@
       var sh = get(p.store, p.month), col = p.week - 1;
       sh.weeks[col].checker = p.checker;
       sh.categories.forEach(function (c) { c.items.forEach(function (it) { if (it.row in p.answers) it.values[col] = p.answers[it.row]; }); });
-      sh.memos.forEach(function (m) { if (m.row in p.memos) m.text = p.memos[m.row]; });
+      sh.memos.forEach(function (m) { if (m.row in p.memos) m.texts[col] = p.memos[m.row]; });
       return copy(sh);
     }
   };
