@@ -197,10 +197,11 @@ function spreadsheetIdOf_(v) {
 
 // 月シートの「店舗名」欄から店舗名を取る（無ければファイル名）
 function storeNameOf_(ss) {
+  // 新しい月から順に見て、店舗名欄に書いてある名前を使う（「（店舗名を入力）」のような未記入は飛ばす）
   var names = monthNames_(ss);
-  if (names.length) {
-    var info = readMonth_(ss.getSheetByName(names[names.length - 1]));
-    if (info.store) return info.store;
+  for (var i = names.length - 1; i >= 0; i--) {
+    var name = readMonth_(ss.getSheetByName(names[i])).store;
+    if (name && !/^[（(]/.test(name)) return name;
   }
   return ss.getName();
 }
@@ -305,4 +306,12 @@ function listOptions_(range) {
 function compareMonthNames_(a, b) {
   var pa = a.match(/(\d+)年(\d+)月/), pb = b.match(/(\d+)年(\d+)月/);
   return (Number(pa[1]) * 12 + Number(pa[2])) - (Number(pb[1]) * 12 + Number(pb[2]));
+}
+
+/**
+ * 最初に一度だけ、Apps Script の画面でこの関数を選んで ▶実行 する。
+ * シートを読み書きする許可を出すため。実行ログに店舗一覧が出ればOK。
+ */
+function 最初に一度だけ実行() {
+  Logger.log(JSON.stringify(getStores()));
 }
