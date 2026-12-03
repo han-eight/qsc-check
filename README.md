@@ -48,7 +48,7 @@
 | 店舗名 | スプレッドシートURL |
 |---|---|
 | 南大門 | https://docs.google.com/spreadsheets/d/… |
-| ホタテ屋 | https://docs.google.com/spreadsheets/d/… |
+| 帆立家 | https://docs.google.com/spreadsheets/d/… |
 | 柿源 | … |
 | ミルティーロ千歳 | … |
 | ミルティーロ新町 | … |

@@ -18,7 +18,7 @@
   // ---- 5店舗・何もチェックしていない状態 ----
   var STORES = [
     { id: 'nandaimon', name: '南大門' },
-    { id: 'hotateya', name: 'ホタテ屋' },
+    { id: 'hotateya', name: '帆立家' },
     { id: 'kakigen', name: '柿源' },
     { id: 'mirtillo-chitose', name: 'ミルティーロ千歳' },
     { id: 'mirtillo-shinmachi', name: 'ミルティーロ新町' }
